@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CEI — Skill Matrix Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --navy:   #1B3A5C;
+    --teal:   #0E7490;
+    --green:  #1B7A40;
+    --amber:  #A0620A;
+    --red:    #C0271A;
+    --purple: #6A2C91;
+    --bg:     #F4F7FB;
+    --white:  #FFFFFF;
+    --row2:   #EEF3FA;
+    --border: #C8D8E8;
+    --text:   #1E2A38;
+    --mid:    #4A6080;
+    --light:  #8AAABF;
+    --gbg-g:  #E8F8EE;
+    --gbg-a:  #FFF8E1;
+    --gbg-r:  #FDECEA;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Calibri', 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); font-size: 13px; }
+
+  /* NAV */
+  nav { background: var(--navy); padding: 0 24px; display: flex; align-items: center; gap: 4px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  .nav-logo { width: 40px; height: 40px; margin-right: 12px; }
+  .nav-title { color: #fff; font-size: 15px; font-weight: 700; margin-right: 24px; white-space: nowrap; }
+  .nav-tab { color: rgba(255,255,255,.7); padding: 14px 14px; cursor: pointer; border-bottom: 3px solid transparent; font-size: 12px; font-weight: 600; transition: .2s; white-space: nowrap; }
+  .nav-tab:hover { color: #fff; background: rgba(255,255,255,.08); }
+  .nav-tab.active { color: #fff; border-bottom-color: #0E7490; }
+
+  /* PAGES */
+  .page { display: none; padding: 24px; }
+  .page.active { display: block; }
+
+  /* CARDS */
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .kpi { background: var(--navy); border-radius: 8px; padding: 16px; text-align: center; }
+  .kpi .label { color: rgba(255,255,255,.65); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+  .kpi .value { color: #fff; font-size: 28px; font-weight: 700; line-height: 1.1; margin: 4px 0; }
+  .kpi .sub   { color: rgba(255,255,255,.55); font-size: 10px; }
+
+  /* TABLES */
+  .card { background: var(--white); border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 20px; overflow: hidden; }
+  .card-header { background: var(--navy); color: #fff; padding: 12px 18px; font-weight: 700; font-size: 12px; display: flex; align-items: center; gap: 8px; }
+  .card-body { padding: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { background: var(--navy); color: #fff; padding: 8px 10px; text-align: center; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  thead th:first-child { text-align: left; }
+  tbody tr:nth-child(even) { background: var(--row2); }
+  tbody tr:hover { background: #dce8f5; }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--border); font-size: 12px; white-space: nowrap; }
+  td.name { font-weight: 600; max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* SCORE CHIPS */
+  .chip { display: inline-block; padding: 2px 7px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+  .chip-g  { background: var(--gbg-g); color: var(--green); }
+  .chip-a  { background: var(--gbg-a); color: var(--amber); }
+  .chip-r  { background: var(--gbg-r); color: var(--red);   }
+  .chip-n  { background: #F4F7FB;      color: var(--light); }
+
+  /* BAR */
+  .bar-wrap { width: 80px; display: inline-block; background: #e0e8f0; border-radius: 4px; height: 8px; vertical-align: middle; }
+  .bar-fill  { height: 8px; border-radius: 4px; background: var(--teal); }
+
+  /* BADGES */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }
+  .badge-adv  { background: var(--gbg-g); color: var(--green); }
+  .badge-pro  { background: var(--gbg-a); color: var(--amber); }
+  .badge-bas  { background: var(--gbg-r); color: var(--red);   }
+  .badge-ns   { background: #F4F7FB;      color: var(--light); }
+
+  /* FILTER */
+  .filter-row { display: flex; gap: 12px; align-items: center; padding: 14px 18px; background: var(--bg); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .filter-row select, .filter-row input { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 12px; background: #fff; color: var(--text); }
+  .filter-row label { font-size: 11px; font-weight: 700; color: var(--mid); }
+
+  /* CHART GRID */
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .chart-card { background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); padding: 16px; }
+  .chart-card h3 { font-size: 12px; font-weight: 700; color: var(--navy); margin-bottom: 12px; }
+  canvas { max-height: 300px; }
+
+  /* SUBSYSTEM CARDS */
+  .sub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .sub-card { background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); overflow: hidden; }
+  .sub-header { padding: 10px 14px; font-weight: 700; font-size: 12px; color: #fff; display: flex; justify-content: space-between; }
+  .sub-body { padding: 10px; }
+  .sub-member { display: flex; align-items: center; justify-content: space-between; padding: 5px 4px; border-bottom: 1px solid var(--border); font-size: 11px; }
+  .sub-member:last-child { border-bottom: none; }
+  .sub-avg { display: flex; justify-content: space-between; padding: 6px 4px; font-size: 11px; font-weight: 700; background: var(--row2); border-radius: 4px; margin-top: 6px; }
+
+  /* RADAR */
+  .radar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .radar-card { background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); padding: 16px; }
+  .radar-card h3 { font-size: 11px; font-weight: 700; color: var(--navy); margin-bottom: 8px; text-align: center; }
+
+  /* GAP */
+  .section-title { font-size: 12px; font-weight: 700; padding: 10px 14px; color: #fff; border-radius: 6px 6px 0 0; }
+  .bg-red   { background: var(--red); }
+  .bg-amber { background: var(--amber); }
+  .bg-teal  { background: var(--teal); }
+
+  /* PROFILE */
+  .check-y { color: var(--green); font-weight: 700; }
+  .check-n { color: var(--red);   font-weight: 700; }
+
+  /* RESPONSIVE */
+  @media(max-width:768px){
+    .chart-grid { grid-template-columns: 1fr; }
+    .kpi-row { grid-template-columns: repeat(3,1fr); }
+    nav { overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <img class="nav-logo" src="https://via.placeholder.com/40x40/0E7490/FFFFFF?text=CEI" alt="CEI">
+  <span class="nav-title">CEI Skill Matrix</span>
+  <div class="nav-tab active" onclick="showPage('dashboard')">🛸 Dashboard</div>
+  <div class="nav-tab" onclick="showPage('subsistemas')">📡 Subsistemas</div>
+  <div class="nav-tab" onclick="showPage('ranking')">🏆 Ranking</div>
+  <div class="nav-tab" onclick="showPage('heatmap')">🌡 Heatmap</div>
+  <div class="nav-tab" onclick="showPage('gaps')">⚠ Gaps</div>
+  <div class="nav-tab" onclick="showPage('perfil')">🎯 Perfil</div>
+</nav>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════════════════
+const DOM_LABELS = ['Management','Sys. Eng.','Engineering','Ground Sys.','AIT','ML','Cybersec.'];
+const EXPECTED = {
+  'Management':    [3,2,2,1,1,0,0],
+  'System Eng.':   [2,3,2,1,1,1,0],
+  'Mechanical':    [1,1,2,1,1,0,0],
+  'Electrical':    [1,1,2,1,1,0,0],
+  'AIT':           [1,1,2,1,1,0,0],
+  'Ground Systems':[1,1,2,2,1,0,0],
+  'Mission Anl.':  [1,2,2,1,1,0,0],
+  'Payload':       [1,2,2,2,1,0,0],
+  'Thermal':       [1,2,2,1,1,0,0],
+  'Propulsion':    [1,2,2,1,1,0,0],
+  'ADCS':          [0,2,2,1,1,0,0],
+  'Communications':[0,1,2,2,1,0,0],
+  'Software':      [0,1,2,0,1,0,1],
+  'Knowledge Mgmt':[2,0,0,0,0,0,0],
+};
+
+const MEMBERS = [
+  {name:'ANA CAROLINA Di Iorio Jeronymo',    group:'Management',    groups:['Management'],                           sc:[2.55,1.13,0.39,0.78,0.12,0.00,0.05]},
+  {name:'Breslei MAX',                        group:'Ground Systems',groups:['Ground Systems','ADCS'],                sc:[1.64,1.53,0.16,0.44,0.00,0.14,0.20]},
+  {name:'Bruno Leonardo SCHUSTER',            group:'Mission Anl.', groups:['Mission Anl.','ADCS'],                  sc:[0.73,0.53,0.32,1.11,0.00,0.00,0.00]},
+  {name:'CAMILA Leite de Moraes',             group:'Management',    groups:['Management'],                           sc:[2.55,0.20,0.19,0.00,0.00,0.00,0.00]},
+  {name:'DEBORA Cristina Alves dos Santos Siqueira',group:'Management',groups:['Management','Electrical','AIT'],      sc:[2.64,2.40,0.77,0.00,2.38,0.21,0.00]},
+  {name:'DENIS Guilgim Vieira',               group:'Mechanical',    groups:['Mechanical','Thermal'],                 sc:[0.91,1.53,1.55,0.33,2.88,0.07,0.00]},
+  {name:'Douglas Estevam CASALE',             group:'System Eng.',   groups:['System Eng.'],                          sc:[1.23,1.80,0.10,0.00,0.00,0.00,0.00]},
+  {name:'DOUGLAS Luan Cardoso Arena',         group:'AIT',           groups:['AIT','Electrical'],                     sc:[1.59,2.07,1.19,0.33,2.50,0.00,0.20]},
+  {name:'EDSON Wander do Rego Pereira',       group:'Ground Systems',groups:['Ground Systems','Communications'],       sc:[2.59,2.07,0.81,2.44,1.38,0.00,1.65]},
+  {name:'FELIPE Oliveira Tavares',            group:'Management',    groups:['Management','System Eng.'],             sc:[0.91,1.53,1.48,0.22,1.38,1.50,0.60]},
+  {name:'ISABELA dos Santos Pereira',         group:'Mechanical',    groups:['Mechanical'],                           sc:[1.18,0.87,0.23,0.00,0.00,0.00,0.00]},
+  {name:'LIDIA Hissae Shibuya Sato',          group:'Management',    groups:['Management','System Eng.'],             sc:[2.55,2.73,1.71,1.67,2.38,0.14,0.85]},
+  {name:'Luiz FERNANDO da Cunha Silva',       group:'Ground Systems',groups:['Ground Systems','Communications'],       sc:[1.05,0.47,0.06,1.44,0.00,1.14,0.00]},
+  {name:'MANUELLA Andrade de Oliveira',       group:'Electrical',    groups:['Electrical','System Eng.'],             sc:[0.77,0.93,0.48,0.11,0.38,0.00,0.00]},
+  {name:'MARIA EDUARDA (MADU) Mora-Camino Priante',group:'Management',groups:['Management','Knowledge Mgmt'],         sc:[2.05,1.40,0.19,0.00,1.00,0.00,0.00]},
+  {name:'Matheus de Carvalho ABELHA',         group:'Payload',       groups:['Payload'],                              sc:[1.18,1.07,1.19,0.33,1.38,0.07,0.00]},
+  {name:'MATHEUS Esteves',                    group:'Ground Systems',groups:['Ground Systems'],                       sc:[1.32,0.80,0.13,0.44,0.00,0.00,0.00]},
+  {name:'Pedro Artur Fernandes VARELA de Lira',group:'Payload',      groups:['Payload'],                              sc:[0.95,1.20,0.84,0.56,0.25,2.14,0.55]},
+  {name:'Pedro Henrique Antero LIRA',         group:'Ground Systems',groups:['Ground Systems','Communications'],       sc:[1.68,2.13,0.74,2.22,0.71,1.46,0.40]},
+  {name:'Pedro Henrique CASARIN Camardelo',   group:'Mission Anl.', groups:['Mission Anl.'],                          sc:[1.45,2.33,1.19,1.89,1.50,0.07,0.00]},
+  {name:'Pedro Henrique dos Santos ALVES',    group:'Thermal',       groups:['Thermal','Mechanical'],                 sc:[1.77,2.27,1.45,0.56,1.75,0.00,0.85]},
+  {name:'RENAN Guilherme Soares Menezes',     group:'Management',    groups:['Management','System Eng.'],             sc:[2.68,2.60,1.35,2.44,2.75,1.57,0.00]},
+  {name:'Rodrigo Alberto Matos de Carvalho',  group:'Electrical',    groups:['Electrical'],                           sc:[1.18,1.87,2.10,1.89,2.25,0.21,0.05]},
+  {name:'SONIA Aparecida de Sousa',           group:'Management',    groups:['Management'],                           sc:[1.23,0.00,0.00,0.00,0.00,0.00,0.75]},
+  {name:'UZIEL Parada Nunes',                 group:'Mechanical',    groups:['Mechanical'],                           sc:[1.68,2.13,1.42,0.44,2.00,0.00,0.00]},
+  {name:'VITOR Eggers Cachioni Bohn',         group:'Propulsion',    groups:['Propulsion','AIT'],                     sc:[1.50,1.53,0.77,0.33,1.25,0.00,1.35]},
+  {name:'Vitor CRUZ',                         group:'Electrical',    groups:['Electrical','Software'],                sc:[2.18,2.13,1.23,0.67,1.75,0.50,0.00]},
+];
+
+const SUBSYSTEMS = [
+  {key:'Management',    label:'1. Management',      color:'#1B3A5C', members:['ANA CAROLINA Di Iorio Jeronymo','CAMILA Leite de Moraes','DEBORA Cristina Alves dos Santos Siqueira','FELIPE Oliveira Tavares','LIDIA Hissae Shibuya Sato','MARIA EDUARDA (MADU) Mora-Camino Priante','RENAN Guilherme Soares Menezes','SONIA Aparecida de Sousa']},
+  {key:'System Eng.',   label:'2. System Eng.',     color:'#0E7490', members:['Douglas Estevam CASALE','FELIPE Oliveira Tavares','LIDIA Hissae Shibuya Sato','MANUELLA Andrade de Oliveira','RENAN Guilherme Soares Menezes']},
+  {key:'Mechanical',    label:'3.1 Mechanical',     color:'#1B7A40', members:['DENIS Guilgim Vieira','ISABELA dos Santos Pereira','Pedro Henrique dos Santos ALVES','UZIEL Parada Nunes']},
+  {key:'Electrical',    label:'3.2 Electrical',     color:'#A0620A', members:['DEBORA Cristina Alves dos Santos Siqueira','DOUGLAS Luan Cardoso Arena','MANUELLA Andrade de Oliveira','Rodrigo Alberto Matos de Carvalho','Vitor CRUZ']},
+  {key:'Software',      label:'3.3 Software',       color:'#6A2C91', members:['Vitor CRUZ']},
+  {key:'Communications',label:'3.4 Communications', color:'#0E7490', members:['EDSON Wander do Rego Pereira','Luiz FERNANDO da Cunha Silva','Pedro Henrique Antero LIRA']},
+  {key:'ADCS',          label:'3.5 ADCS',           color:'#1B3A5C', members:['Breslei MAX','Bruno Leonardo SCHUSTER']},
+  {key:'Thermal',       label:'3.6 Thermal',        color:'#C05010', members:['DENIS Guilgim Vieira','Pedro Henrique dos Santos ALVES']},
+  {key:'Propulsion',    label:'3.7 Propulsion',     color:'#C0271A', members:['VITOR Eggers Cachioni Bohn']},
+  {key:'Payload',       label:'3.8 Payload',        color:'#1B3A5C', members:['Matheus de Carvalho ABELHA','Pedro Artur Fernandes VARELA de Lira']},
+  {key:'Mission Anl.',  label:'3.9 Mission Anl.',   color:'#0E7490', members:['Breslei MAX','Bruno Leonardo SCHUSTER','Pedro Henrique CASARIN Camardelo']},
+  {key:'Ground Systems',label:'4. Ground Systems',  color:'#1B7A40', members:['Breslei MAX','EDSON Wander do Rego Pereira','Luiz FERNANDO da Cunha Silva','MATHEUS Esteves','Pedro Henrique Antero LIRA']},
+  {key:'AIT',           label:'5. AIT',             color:'#6A2C91', members:['DEBORA Cristina Alves dos Santos Siqueira','DOUGLAS Luan Cardoso Arena','VITOR Eggers Cachioni Bohn']},
+  {key:'Knowledge Mgmt',label:'8. Knowledge Mgmt',  color:'#6A2C91', members:['MARIA EDUARDA (MADU) Mora-Camino Priante']},
+];
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+function ov(sc){ const v=sc.filter(x=>x>0); return v.length?+(v.reduce((a,b)=>a+b)/v.length).toFixed(3):0; }
+function scoreColor(v){ return v>=2.5?'chip-g':v>=1?'chip-a':v>0?'chip-r':'chip-n'; }
+function badge(v){ return v>=2.5?'badge-adv':v>=1?'badge-pro':v>0?'badge-bas':'badge-ns'; }
+function badgeTxt(v){ return v>=2.5?'ADVANCED':v>=1?'PROFICIENT':v>0?'BASIC':'NOT SCORED'; }
+function barHtml(v){ const pct=Math.round((v/3)*100); const col=v>=2.5?'#1B7A40':v>=1?'#A0620A':v>0?'#C0271A':'#C8D8E8'; return `<div class="bar-wrap"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div>`; }
+function shortName(n){ const p=n.split(' '); return p.length>2?p[0]+' '+p[p.length-1]:n; }
+function getMember(name){ return MEMBERS.find(m=>m.name===name); }
+function areaAvg(di){ const v=MEMBERS.map(m=>m.sc[di]).filter(x=>x>0); return v.length?+(v.reduce((a,b)=>a+b)/v.length).toFixed(2):0; }
+
+const sorted = [...MEMBERS].sort((a,b)=>ov(b.sc)-ov(a.sc));
+const areaAvgs = DOM_LABELS.map((_,i)=>areaAvg(i));
+const teamAvg = +(MEMBERS.map(m=>ov(m.sc)).filter(x=>x>0).reduce((a,b)=>a+b)/MEMBERS.filter(m=>ov(m.sc)>0).length).toFixed(3);
+
+// ═══════════════════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════════════════
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+  if(id==='heatmap') initHeatmapCharts();
+  if(id==='subsistemas') initRadarCharts();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BUILD PAGES ON LOAD
+// ═══════════════════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', ()=>{
+  buildDashboard();
+  buildRanking();
+  buildGaps();
+  buildPerfil();
+  buildSubsistemas();
+});
+</script>
+
+<!-- ═══════════════════════════════════════════════════════ PAGE 1: DASHBOARD -->
+<div id="dashboard" class="page active">
+  <div class="kpi-row" id="kpis"></div>
+  <div class="chart-grid">
+    <div class="chart-card"><h3>📊 Média por Domínio</h3><canvas id="barChart"></canvas></div>
+    <div class="chart-card"><h3>🕸 Radar de Competências</h3><canvas id="radarChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header">🛸 Todos os Membros — Ordenado por Overall Score</div>
+    <div class="filter-row">
+      <label>Filtrar grupo:</label>
+      <select id="dashFilter" onchange="filterDash()">
+        <option value="">Todos</option>
+      </select>
+      <label>Buscar:</label>
+      <input type="text" id="dashSearch" placeholder="Nome..." oninput="filterDash()">
+    </div>
+    <div class="card-body"><table id="dashTable">
+      <thead><tr>
+        <th style="text-align:left;min-width:200px">MEMBRO</th>
+        <th>GRUPO</th>
+        <th>MGT</th><th>SYS</th><th>ENG</th><th>GND</th><th>AIT</th><th>ML</th><th>CYB</th>
+        <th>OVERALL</th><th>STATUS</th><th>BARRA</th>
+      </tr></thead>
+      <tbody id="dashBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ PAGE 2: SUBSISTEMAS -->
+<div id="subsistemas" class="page">
+  <div id="subContent"></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ PAGE 3: RANKING -->
+<div id="ranking" class="page">
+  <div class="card">
+    <div class="card-header">🏆 Leaderboard Geral</div>
+    <div class="card-body"><table>
+      <thead><tr><th>RNK</th><th style="text-align:left">NOME COMPLETO</th><th>GRUPO</th><th>OVERALL</th><th>STATUS</th><th>BARRA</th></tr></thead>
+      <tbody id="rankBody"></tbody>
+    </table></div>
+  </div>
+  <div class="card">
+    <div class="card-header">🥇 Líderes por Domínio</div>
+    <div class="card-body"><table>
+      <thead><tr><th style="text-align:left">ÁREA / DOMÍNIO</th><th style="text-align:left">LÍDER</th><th>NOTA LÍDER</th><th>STATUS</th><th style="text-align:left">VICE-LÍDER</th><th>NOTA VICE</th><th>MÉD. TIME</th></tr></thead>
+      <tbody id="leadersBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ PAGE 4: HEATMAP -->
+<div id="heatmap" class="page">
+  <div class="card">
+    <div class="card-header">🌡 Mapa de Calor — Média por Subsistema × Domínio</div>
+    <div class="card-body"><table id="heatmapTable">
+      <thead><tr><th style="text-align:left">GRUPO</th><th>MGT</th><th>SYS</th><th>ENG</th><th>GND</th><th>AIT</th><th>ML</th><th>CYB</th><th>AVG</th><th>N</th></tr></thead>
+      <tbody id="heatmapBody"></tbody>
+    </table></div>
+  </div>
+  <div class="chart-grid" id="heatmapCharts"></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ PAGE 5: GAPS -->
+<div id="gaps" class="page">
+  <div class="card">
+    <div class="section-title bg-red">🔴 CRÍTICO — Overall &lt; 1.0</div>
+    <div class="card-body"><table>
+      <thead><tr><th style="text-align:left">MEMBRO</th><th>GRUPO</th><th>OVERALL</th><th>ÁREA MAIS FRACA</th><th>NOTA</th><th>PRIORIDADE</th></tr></thead>
+      <tbody id="critBody"></tbody>
+    </table></div>
+  </div>
+  <div class="card" style="margin-top:20px">
+    <div class="section-title bg-amber">🟡 EM DESENVOLVIMENTO — Overall 1.0–1.5</div>
+    <div class="card-body"><table>
+      <thead><tr><th style="text-align:left">MEMBRO</th><th>GRUPO</th><th>OVERALL</th><th>FOCO</th><th>NOTA</th><th>PRIORIDADE</th></tr></thead>
+      <tbody id="devBody"></tbody>
+    </table></div>
+  </div>
+  <div class="card" style="margin-top:20px">
+    <div class="section-title bg-teal">📊 Cobertura por Domínio</div>
+    <div class="card-body"><table>
+      <thead><tr><th style="text-align:left">DOMÍNIO</th><th>MÉDIA</th><th>ZEROS</th><th>ABAIXO 1.0</th><th>COBERTURA</th><th>RISCO</th></tr></thead>
+      <tbody id="covBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ PAGE 6: PERFIL -->
+<div id="perfil" class="page">
+  <div class="card">
+    <div class="card-header">🎯 Comparação Real vs Esperado</div>
+    <div class="card-body"><table>
+      <thead><tr>
+        <th style="text-align:left">MEMBRO</th><th>SUBSISTEMA</th>
+        <th>MGT</th><th>SYS</th><th>ENG</th><th>GND</th><th>AIT</th><th>ML</th><th>CYB</th>
+        <th>OVERALL</th><th>GAPS</th><th>STATUS</th>
+      </tr></thead>
+      <tbody id="perfilBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// DASHBOARD BUILD
+// ═══════════════════════════════════════════════════════════════
+function buildDashboard(){
+  // KPIs
+  const critical = MEMBERS.filter(m=>ov(m.sc)>0&&ov(m.sc)<1).length;
+  const topDi = areaAvgs.indexOf(Math.max(...areaAvgs));
+  document.getElementById('kpis').innerHTML = [
+    ['CREW', MEMBERS.length, 'membros ativos'],
+    ['SUBSISTEMAS', 14, 'grupos'],
+    ['MÉDIA', teamAvg.toFixed(2), 'de 3.0'],
+    ['MELHOR ÁREA', DOM_LABELS[topDi].split('.')[0].trim(), `avg ${areaAvgs[topDi]}`],
+    ['GAPS < 1.0', critical, 'precisam treino'],
+    ['COM NOTA', MEMBERS.filter(m=>ov(m.sc)>0).length, 'avaliados'],
+  ].map(([l,v,s])=>`<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="sub">${s}</div></div>`).join('');
+
+  // Populate group filter
+  const groups = [...new Set(MEMBERS.map(m=>m.group))].sort();
+  const sel = document.getElementById('dashFilter');
+  groups.forEach(g=>{ const o=document.createElement('option'); o.value=g; o.textContent=g; sel.appendChild(o); });
+
+  // Bar chart
+  new Chart(document.getElementById('barChart'),{
+    type:'bar',
+    data:{labels:DOM_LABELS,datasets:[{data:areaAvgs,backgroundColor:'#1B3A5C',borderColor:'#0E7490',borderWidth:1}]},
+    options:{plugins:{legend:{display:false}},scales:{y:{min:0,max:3,grid:{color:'#eee'}}},responsive:true}
+  });
+
+  // Radar
+  new Chart(document.getElementById('radarChart'),{
+    type:'radar',
+    data:{labels:DOM_LABELS,datasets:[{label:'Média Time',data:areaAvgs,backgroundColor:'rgba(14,116,144,.2)',borderColor:'#0E7490',borderWidth:2,pointBackgroundColor:'#0E7490'}]},
+    options:{scales:{r:{min:0,max:3,ticks:{stepSize:1,font:{size:9}},pointLabels:{font:{size:10}}}},plugins:{legend:{display:false}},responsive:true}
+  });
+
+  renderDashTable(sorted);
+}
+
+function renderDashTable(data){
+  document.getElementById('dashBody').innerHTML = data.map((m,i)=>{
+    const o=ov(m.sc);
+    const scores = m.sc.map(v=>`<td style="text-align:center"><span class="chip ${scoreColor(v)}">${v>0?v.toFixed(2):'—'}</span></td>`).join('');
+    return `<tr>
+      <td class="name" title="${m.name}" style="border-left:3px solid ${o>=2.5?'#1B7A40':o>=1?'#A0620A':o>0?'#C0271A':'#C8D8E8'}">${m.name}</td>
+      <td style="color:var(--mid);font-size:11px">${m.groups.join(' + ')}</td>
+      ${scores}
+      <td style="text-align:center;font-weight:700;font-size:13px"><span class="chip ${scoreColor(o)}">${o.toFixed(2)}</span></td>
+      <td style="text-align:center"><span class="badge ${badge(o)}">${badgeTxt(o)}</span></td>
+      <td>${barHtml(o)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function filterDash(){
+  const g = document.getElementById('dashFilter').value;
+  const s = document.getElementById('dashSearch').value.toLowerCase();
+  renderDashTable(sorted.filter(m=>(g===''||m.groups.includes(g))&&m.name.toLowerCase().includes(s)));
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SUBSISTEMAS
+// ═══════════════════════════════════════════════════════════════
+function buildSubsistemas(){
+  const html = SUBSYSTEMS.map(sub=>{
+    const mems = sub.members.map(n=>getMember(n)).filter(Boolean).sort((a,b)=>ov(b.sc)-ov(a.sc));
+    const exp  = EXPECTED[sub.key]||[0,0,0,0,0,0,0];
+    const grpAvgs = DOM_LABELS.map((_,i)=>{
+      const v=mems.map(m=>m.sc[i]).filter(x=>x>0);
+      return v.length?+(v.reduce((a,b)=>a+b)/v.length).toFixed(2):0;
+    });
+    const avgOv = mems.length?+(mems.map(m=>ov(m.sc)).reduce((a,b)=>a+b)/mems.length).toFixed(2):0;
+
+    const memberRows = mems.map(m=>{
+      const o=ov(m.sc);
+      return `<div class="sub-member">
+        <span style="font-weight:600;color:${o>=2.5?'#1B7A40':o>=1?'#A0620A':o>0?'#C0271A':'#8AAABF'};max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${m.name}">${shortName(m.name)}</span>
+        <span class="chip ${scoreColor(o)}" style="min-width:38px;text-align:center">${o.toFixed(2)}</span>
+        ${barHtml(o)}
+      </div>`;
+    }).join('');
+
+    const minRow = exp.map((e,i)=>`<td style="text-align:center;font-size:11px;color:${sub.color};font-weight:700">${e>0?e:'—'}</td>`).join('');
+    const avgRow = grpAvgs.map(v=>`<td style="text-align:center"><span class="chip ${scoreColor(v)}" style="font-size:10px">${v>0?v.toFixed(2):'—'}</span></td>`).join('');
+
+    return `<div class="sub-card" style="border-top:4px solid ${sub.color}">
+      <div class="sub-header" style="background:${sub.color}">
+        <span>${sub.label}</span>
+        <span style="font-size:11px;opacity:.8">${mems.length} membro${mems.length!==1?'s':''}</span>
+      </div>
+      <div class="sub-body">
+        <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:8px">
+          <thead><tr>
+            <th style="text-align:left;padding:4px;background:${sub.color}22;color:${sub.color}">DOM.</th>
+            ${DOM_LABELS.map(l=>`<th style="text-align:center;padding:4px;background:${sub.color}22;color:${sub.color};font-size:10px">${l.split(' ')[0].substring(0,5)}</th>`).join('')}
+          </tr></thead>
+          <tbody>
+            <tr><td style="font-size:10px;color:${sub.color};font-weight:700;padding:3px">↳ Mín.</td>${minRow}</tr>
+            <tr><td style="font-size:10px;color:#666;font-weight:700;padding:3px">Média</td>${avgRow}</tr>
+          </tbody>
+        </table>
+        ${memberRows}
+        <div class="sub-avg">
+          <span style="color:var(--mid)">Média do subsistema</span>
+          <span class="chip ${scoreColor(avgOv)}">${avgOv.toFixed(2)}</span>
+        </div>
+        <canvas id="radar_${sub.key.replace(/[\s\.]/g,'_')}" height="200" style="margin-top:12px"></canvas>
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('subContent').innerHTML = `<div class="sub-grid">${html}</div>`;
+}
+
+function initRadarCharts(){
+  SUBSYSTEMS.forEach(sub=>{
+    const id = `radar_${sub.key.replace(/[\s\.]/g,'_')}`;
+    const canvas = document.getElementById(id);
+    if(!canvas||canvas._chartInit) return;
+    canvas._chartInit = true;
+    const mems = sub.members.map(n=>getMember(n)).filter(Boolean);
+    const exp  = EXPECTED[sub.key]||[0,0,0,0,0,0,0];
+    const grpAvgs = DOM_LABELS.map((_,i)=>{
+      const v=mems.map(m=>m.sc[i]).filter(x=>x>0);
+      return v.length?+(v.reduce((a,b)=>a+b)/v.length).toFixed(2):0;
+    });
+    const hex = sub.color.replace('#','');
+    new Chart(canvas,{
+      type:'radar',
+      data:{
+        labels:DOM_LABELS,
+        datasets:[
+          {label:'Média Grupo',data:grpAvgs,backgroundColor:`${sub.color}40`,borderColor:sub.color,borderWidth:2,pointBackgroundColor:sub.color,pointRadius:3},
+          {label:'Perfil Mín.',data:exp,backgroundColor:'rgba(255,200,0,.15)',borderColor:'#FFAA00',borderWidth:2,borderDash:[5,3],pointBackgroundColor:'#FFAA00',pointRadius:3}
+        ]
+      },
+      options:{scales:{r:{min:0,max:3,ticks:{stepSize:1,font:{size:8}},pointLabels:{font:{size:9}}}},plugins:{legend:{position:'bottom',labels:{font:{size:9},boxWidth:10}}},responsive:true}
+    });
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RANKING
+// ═══════════════════════════════════════════════════════════════
+function buildRanking(){
+  const medals=['🥇','🥈','🥉'];
+  document.getElementById('rankBody').innerHTML = sorted.map((m,i)=>{
+    const o=ov(m.sc);
+    return `<tr>
+      <td style="text-align:center;font-weight:700;font-size:13px">${medals[i]||'#'+(i+1)}</td>
+      <td class="name" style="border-left:3px solid ${o>=2.5?'#1B7A40':o>=1?'#A0620A':'#C0271A'}">${m.name}</td>
+      <td style="color:var(--mid);font-size:11px">${m.group}</td>
+      <td style="text-align:center"><span class="chip ${scoreColor(o)}" style="font-size:13px;font-weight:800">${o.toFixed(2)}</span></td>
+      <td style="text-align:center"><span class="badge ${badge(o)}">${badgeTxt(o)}</span></td>
+      <td>${barHtml(o)}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('leadersBody').innerHTML = DOM_LABELS.map((dom,i)=>{
+    const ranked = [...MEMBERS].filter(m=>m.sc[i]>0).sort((a,b)=>b.sc[i]-a.sc[i]);
+    const leader = ranked[0], vice = ranked[1];
+    const avg = areaAvgs[i];
+    const bg = i%2===0?'#FFFFFF':'#EEF3FA';
+    return `<tr style="background:${bg}">
+      <td style="background:#D6E4F0;font-weight:700;color:#1B3A5C;border-left:3px solid #0E7490">${dom}</td>
+      <td style="font-weight:700;color:${leader?scoreColor(leader.sc[i]).replace('chip-','').replace('g','#1B7A40').replace('a','#A0620A').replace('r','#C0271A'):'#8AAABF'};max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${leader?.name||'—'}">${leader?shortName(leader.name):'—'}</td>
+      <td style="text-align:center"><span class="chip ${leader?scoreColor(leader.sc[i]):'chip-n'}">${leader?leader.sc[i].toFixed(2):'—'}</span></td>
+      <td style="text-align:center"><span class="badge ${leader?badge(leader.sc[i]):'badge-ns'}">${leader?badgeTxt(leader.sc[i]):'—'}</span></td>
+      <td style="font-size:11px;color:var(--mid);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${vice?.name||'—'}">${vice?shortName(vice.name):'—'}</td>
+      <td style="text-align:center"><span class="chip ${vice?scoreColor(vice.sc[i]):'chip-n'}">${vice?vice.sc[i].toFixed(2):'—'}</span></td>
+      <td style="text-align:center"><span class="chip ${scoreColor(avg)}">${avg.toFixed(2)}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// HEATMAP
+// ═══════════════════════════════════════════════════════════════
+function buildHeatmapTable(){
+  document.getElementById('heatmapBody').innerHTML = SUBSYSTEMS.map((sub,i)=>{
+    const mems = sub.members.map(n=>getMember(n)).filter(Boolean);
+    if(!mems.length) return '';
+    const avgs = DOM_LABELS.map((_,di)=>{
+      const v=mems.map(m=>m.sc[di]).filter(x=>x>0);
+      return v.length?+(v.reduce((a,b)=>a+b)/v.length).toFixed(2):0;
+    });
+    const allV = avgs.filter(x=>x>0);
+    const rowAvg = allV.length?+(allV.reduce((a,b)=>a+b)/allV.length).toFixed(2):0;
+    const bg = i%2===0?'#FFFFFF':'#EEF3FA';
+    const cells = avgs.map(v=>`<td style="text-align:center"><span class="chip ${scoreColor(v)}">${v>0?v.toFixed(2):'—'}</span></td>`).join('');
+    return `<tr style="background:${bg}">
+      <td style="font-weight:700;color:#1B3A5C;border-left:3px solid #0E7490;background:#D6E4F0">${sub.label}</td>
+      ${cells}
+      <td style="text-align:center"><span class="chip ${scoreColor(rowAvg)}" style="font-weight:800">${rowAvg.toFixed(2)}</span></td>
+      <td style="text-align:center;color:var(--mid)">${mems.length}</td>
+    </tr>`;
+  }).join('');
+
+  // Team avg row
+  const teamCells = areaAvgs.map(v=>`<td style="text-align:center"><span class="chip ${scoreColor(v)}" style="font-weight:800">${v.toFixed(2)}</span></td>`).join('');
+  document.getElementById('heatmapBody').innerHTML += `<tr style="background:#1B3A5C">
+    <td style="color:#fff;font-weight:700;border-left:3px solid #fff">MÉDIA TOTAL</td>
+    ${teamCells}
+    <td style="text-align:center"><span style="color:#fff;font-weight:800">${teamAvg.toFixed(2)}</span></td>
+    <td style="text-align:center;color:#fff">${MEMBERS.length}</td>
+  </tr>`;
+}
+
+function initHeatmapCharts(){
+  if(document.getElementById('heatmapBody').innerHTML==='') buildHeatmapTable();
+  const chartsDiv = document.getElementById('heatmapCharts');
+  if(chartsDiv.children.length>0) return;
+
+  // Bar chart
+  const bc = document.createElement('div'); bc.className='chart-card';
+  bc.innerHTML='<h3>📊 Média por Domínio (todos os membros)</h3><canvas id="hmBar"></canvas>';
+  chartsDiv.appendChild(bc);
+
+  // Radar
+  const rc = document.createElement('div'); rc.className='chart-card';
+  rc.innerHTML='<h3>🕸 Radar de Competências da Equipe</h3><canvas id="hmRadar"></canvas>';
+  chartsDiv.appendChild(rc);
+
+  setTimeout(()=>{
+    new Chart(document.getElementById('hmBar'),{type:'bar',
+      data:{labels:DOM_LABELS,datasets:[{label:'Média',data:areaAvgs,backgroundColor:areaAvgs.map(v=>v>=2.5?'#1B7A40':v>=1?'#A0620A':'#C0271A'),borderRadius:4}]},
+      options:{plugins:{legend:{display:false}},scales:{y:{min:0,max:3}},responsive:true}
+    });
+    new Chart(document.getElementById('hmRadar'),{type:'radar',
+      data:{labels:DOM_LABELS,datasets:[{label:'Equipe',data:areaAvgs,backgroundColor:'rgba(14,116,144,.25)',borderColor:'#0E7490',borderWidth:2,pointBackgroundColor:'#0E7490'}]},
+      options:{scales:{r:{min:0,max:3,ticks:{stepSize:1}}},plugins:{legend:{display:false}},responsive:true}
+    });
+  },50);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// GAPS
+// ═══════════════════════════════════════════════════════════════
+function buildGaps(){
+  const critical = sorted.filter(m=>ov(m.sc)>0&&ov(m.sc)<1);
+  const developing = sorted.filter(m=>ov(m.sc)>=1&&ov(m.sc)<1.5);
+
+  function weakest(m){ const v=m.sc.map((s,i)=>({i,s})).filter(x=>x.s>0); return v.length?v.sort((a,b)=>a.s-b.s)[0]:{i:0,s:0}; }
+
+  document.getElementById('critBody').innerHTML = critical.map(m=>{
+    const o=ov(m.sc); const w=weakest(m);
+    return `<tr><td class="name" style="border-left:3px solid #C0271A;background:#FDECEA">${m.name}</td>
+    <td style="color:var(--mid);font-size:11px">${m.group}</td>
+    <td style="text-align:center"><span class="chip chip-r">${o.toFixed(2)}</span></td>
+    <td style="text-align:center;color:#A0620A">${DOM_LABELS[w.i]}</td>
+    <td style="text-align:center"><span class="chip chip-r">${w.s.toFixed(2)}</span></td>
+    <td style="text-align:center"><span style="color:#C0271A;font-weight:700;font-size:11px">🔴 URGENTE</span></td></tr>`;
+  }).join('');
+
+  document.getElementById('devBody').innerHTML = developing.map(m=>{
+    const o=ov(m.sc); const w=weakest(m);
+    return `<tr><td class="name" style="border-left:3px solid #A0620A;background:#FFF8E1">${m.name}</td>
+    <td style="color:var(--mid);font-size:11px">${m.group}</td>
+    <td style="text-align:center"><span class="chip chip-a">${o.toFixed(2)}</span></td>
+    <td style="text-align:center;color:#1E2A38">${DOM_LABELS[w.i]}</td>
+    <td style="text-align:center"><span class="chip chip-a">${w.s.toFixed(2)}</span></td>
+    <td style="text-align:center"><span style="color:#A0620A;font-weight:700;font-size:11px">${o<1.2?'🟠 ALTO':'🟡 MÉDIO'}</span></td></tr>`;
+  }).join('');
+
+  document.getElementById('covBody').innerHTML = DOM_LABELS.map((dom,i)=>{
+    const avg=areaAvgs[i];
+    const zeros=MEMBERS.filter(m=>m.sc[i]===0).length;
+    const below=MEMBERS.filter(m=>m.sc[i]>0&&m.sc[i]<1).length;
+    const cov=Math.round(MEMBERS.filter(m=>m.sc[i]>0).length/MEMBERS.length*100);
+    const risk=avg<1?'🔴 ALTO':avg<1.8?'🟡 MÉDIO':'🟢 BAIXO';
+    return `<tr><td style="font-weight:700;color:#1B3A5C;border-left:3px solid #0E7490;background:#D6E4F0">${dom}</td>
+    <td style="text-align:center"><span class="chip ${scoreColor(avg)}">${avg.toFixed(2)}</span></td>
+    <td style="text-align:center;color:${zeros>10?'#C0271A':'#A0620A'}">${zeros}</td>
+    <td style="text-align:center;color:#A0620A">${below}</td>
+    <td style="text-align:center;font-weight:700">${cov}%</td>
+    <td style="text-align:center;font-weight:700;font-size:11px">${risk}</td></tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PERFIL ESPERADO
+// ═══════════════════════════════════════════════════════════════
+function buildPerfil(){
+  document.getElementById('perfilBody').innerHTML = sorted.map((m,i)=>{
+    const o=ov(m.sc);
+    const exp=EXPECTED[m.group]||[0,0,0,0,0,0,0];
+    const gaps=exp.filter((e,di)=>e>0&&m.sc[di]<e).length;
+    const status=gaps===0?'✅ PRONTO':gaps<=2?'⚠ PARCIAL':'🔴 INSUFICIENTE';
+    const statusColor=gaps===0?'#1B7A40':gaps<=2?'#A0620A':'#C0271A';
+    const bg=i%2===0?'#FFFFFF':'#EEF3FA';
+
+    const cells=exp.map((e,di)=>{
+      const actual=m.sc[di];
+      if(e===0) return `<td style="text-align:center"><span class="chip ${scoreColor(actual)}" style="font-size:10px">${actual>0?actual.toFixed(2):'—'}</span></td>`;
+      const ok=actual>=e;
+      return `<td style="text-align:center;font-weight:700;color:${ok?'#1B7A40':'#C0271A'};background:${ok?'#E8F8EE':'#FDECEA'};font-size:11px">${ok?'✓':'✗'} ${actual.toFixed(2)}</td>`;
+    }).join('');
+
+    return `<tr style="background:${bg}">
+      <td class="name" style="border-left:3px solid ${gaps===0?'#1B7A40':gaps<=2?'#A0620A':'#C0271A'}">${m.name}</td>
+      <td style="background:#D6E4F0;font-weight:700;color:#1B3A5C;font-size:11px">${m.group}</td>
+      ${cells}
+      <td style="text-align:center"><span class="chip ${scoreColor(o)}">${o.toFixed(2)}</span></td>
+      <td style="text-align:center;font-weight:700;font-size:13px;color:${gaps>2?'#C0271A':gaps>0?'#A0620A':'#1B7A40'}">${gaps}</td>
+      <td style="text-align:center;font-weight:700;font-size:11px;color:${statusColor}">${status}</td>
+    </tr>`;
+  }).join('');
+}
+</script>
+</body>
+</html>
